@@ -261,7 +261,7 @@ impl<'a, 'db, 'tx> Drc20Updater<'a, 'tx> {
     // ignore inscribe inscription to coinbase.
     let to_script_key = msg.to.clone().ok_or(DRC20Error::InscribeToCoinbase)?;
 
-    let tick = deploy.tick.parse::<Tick>()?;
+    let tick = Tick::parse_at_height(&deploy.tick, context.network, context.blockheight)?;
 
     if let Some(stored_tick_info) = Self::get_token_info(self, &tick).map_err(|e| LedgerError(e))? {
       return Err(errors::Error::DRC20Error(DRC20Error::DuplicateTick(
@@ -331,7 +331,7 @@ impl<'a, 'db, 'tx> Drc20Updater<'a, 'tx> {
     // ignore inscribe inscription to coinbase.
     let to_script_key = msg.to.clone().ok_or(DRC20Error::InscribeToCoinbase)?;
 
-    let tick = mint.tick.parse::<Tick>()?;
+    let tick = Tick::parse_at_height(&mint.tick, context.network, context.blockheight)?;
 
     let token_info = Self::get_token_info(self, &tick)
       .map_err(|e| LedgerError(e))?
@@ -416,7 +416,7 @@ impl<'a, 'db, 'tx> Drc20Updater<'a, 'tx> {
     // ignore inscribe inscription to coinbase.
     let to_script_key = msg.to.clone().ok_or(DRC20Error::InscribeToCoinbase)?;
 
-    let tick = transfer.tick.parse::<Tick>()?;
+    let tick = Tick::parse_at_height(&transfer.tick, context.network, context.blockheight)?;
 
     let token_info = Self::get_token_info(self, &tick)
       .map_err(|e| LedgerError(e))?

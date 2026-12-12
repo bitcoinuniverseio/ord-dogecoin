@@ -1087,7 +1087,8 @@ fn variable_length_1_to_6_byte_tickers_are_indexed_and_invalid_ones_ignored() {
 
   for ignored_tx in [invalid_7, invalid_pipe] {
     let (status, body) = server.json(&format!("/api/v1/drc20/operations/{ignored_tx}i0"));
-    assert_eq!(status, 404, "{body}");
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["verdict"], "rejected", "{body}");
   }
 
   let (status, token_5) = server.json("/api/v1/drc20/tokens/dogey");

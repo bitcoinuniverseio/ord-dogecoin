@@ -31,8 +31,13 @@ use super::*;
  * Migration/rollback: Retain wire atomic-string compatibility and restore last accepted UI artifact if
  * regressions occur. No data rewrite from reformatted display quantities.
  */
+pub const LEGACY_TICK_BYTE_COUNT: usize = 4;
 pub const MIN_TICK_BYTE_COUNT: usize = 1;
 pub const MAX_TICK_BYTE_COUNT: usize = 6;
+/// Dogecoin mainnet activation block height for extended DRC-20 tickers
+/// (1, 2, 3, 5, and 6 UTF-8 bytes). Legacy 4-byte tickers remain active
+/// from genesis; extended tickers activate at block 6,495,900.
+pub const DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT: u64 = 6_495_900;
 const LOWER_TICK_HEX_BYTES: usize = MAX_TICK_BYTE_COUNT * 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -53,6 +58,16 @@ impl FromStr for Tick {
 }
 
 impl Tick {
+  pub fn parse_at_height(s: &str, network: Network, height: u64) -> Result<Self, DRC20Error> {
+    let tick = Self::from_str(s)?;
+    let extended_active =
+      network != Network::Bitcoin || height >= DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT;
+    if !extended_active && tick.0.len() != LEGACY_TICK_BYTE_COUNT {
+      return Err(DRC20Error::InvalidTickLen(s.to_string()));
+    }
+    Ok(tick)
+  }
+
   pub fn as_str(&self) -> &str {
     // NOTE: Tick comes from &str by from_str,
     // so it could be calling unwrap when convert to str
@@ -236,5 +251,32 @@ mod tests {
       Tick::from_str("a").unwrap().to_lowercase().hex(),
       Tick::from_str("a\0").unwrap().to_lowercase().hex()
     );
+  }
+
+  #[test]
+  fn mainnet_height_gate_activates_extended_tickers_at_6_495_900() {
+    let before = DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT - 1;
+    let at = DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT;
+
+    for legacy in ["dogi", "DOGI", "🐸"] {
+      assert!(Tick::parse_at_height(legacy, Network::Bitcoin, before).is_ok());
+      assert!(Tick::parse_at_height(legacy, Network::Bitcoin, at).is_ok());
+    }
+
+    for extended in ["x", "do", "dog", "dogey", "dogeco", "ééé"] {
+      assert!(
+        Tick::parse_at_height(extended, Network::Bitcoin, before).is_err(),
+        "expected {extended:?} to be rejected before activation height {at}"
+      );
+      assert!(
+        Tick::parse_at_height(extended, Network::Bitcoin, at).is_ok(),
+        "expected {extended:?} to be accepted at activation height {at}"
+      );
+      assert!(Tick::parse_at_height(extended, Network::Regtest, 1).is_ok());
+    }
+
+    for invalid in ["", "toolong", "a|bc"] {
+      assert!(Tick::parse_at_height(invalid, Network::Bitcoin, at).is_err());
+    }
   }
 }
