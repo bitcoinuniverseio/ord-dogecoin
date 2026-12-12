@@ -31,10 +31,17 @@ use super::*;
  * Migration/rollback: Retain wire atomic-string compatibility and restore last accepted UI artifact if
  * regressions occur. No data rewrite from reformatted display quantities.
  */
-pub const TICK_BYTE_COUNT: usize = 4;
+pub const LEGACY_TICK_BYTE_COUNT: usize = 4;
+pub const MIN_TICK_BYTE_COUNT: usize = 1;
+pub const MAX_TICK_BYTE_COUNT: usize = 6;
+/// Dogecoin mainnet activation block height for extended DRC-20 tickers
+/// (1, 2, 3, 5, and 6 UTF-8 bytes). Legacy 4-byte tickers remain active
+/// from genesis; extended tickers activate at block 6,495,900.
+pub const DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT: u64 = 6_495_900;
+const LOWER_TICK_HEX_BYTES: usize = MAX_TICK_BYTE_COUNT * 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Tick([u8; TICK_BYTE_COUNT]);
+pub struct Tick(Box<[u8]>);
 
 impl FromStr for Tick {
   type Err = DRC20Error;
@@ -42,19 +49,29 @@ impl FromStr for Tick {
   fn from_str(s: &str) -> Result<Self, Self::Err> {
     let bytes = s.as_bytes();
 
-    if bytes.len() != TICK_BYTE_COUNT {
+    if !(MIN_TICK_BYTE_COUNT..=MAX_TICK_BYTE_COUNT).contains(&bytes.len()) || s.contains('|') {
       return Err(DRC20Error::InvalidTickLen(s.to_string()));
     }
 
-    Ok(Self(bytes.try_into().unwrap()))
+    Ok(Self(bytes.to_vec().into_boxed_slice()))
   }
 }
 
 impl Tick {
+  pub fn parse_at_height(s: &str, network: Network, height: u64) -> Result<Self, DRC20Error> {
+    let tick = Self::from_str(s)?;
+    let extended_active =
+      network != Network::Bitcoin || height >= DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT;
+    if !extended_active && tick.0.len() != LEGACY_TICK_BYTE_COUNT {
+      return Err(DRC20Error::InvalidTickLen(s.to_string()));
+    }
+    Ok(tick)
+  }
+
   pub fn as_str(&self) -> &str {
     // NOTE: Tick comes from &str by from_str,
     // so it could be calling unwrap when convert to str
-    std::str::from_utf8(self.0.as_slice()).unwrap()
+    std::str::from_utf8(&self.0).unwrap()
   }
 
   pub fn to_lowercase(&self) -> LowerTick {
@@ -100,17 +117,19 @@ impl LowerTick {
   }
 
   pub fn hex(&self) -> String {
-    let mut data = [0u8; TICK_BYTE_COUNT * 4];
-    data[..self.0.len()].copy_from_slice(&self.0);
+    let mut data = [0u8; LOWER_TICK_HEX_BYTES];
+    let len = self.0.len();
+    data[..len].copy_from_slice(&self.0);
+    data[LOWER_TICK_HEX_BYTES - 1] = len as u8;
     hex::encode(data)
   }
 
   pub fn min_hex() -> String {
-    hex::encode([0u8; TICK_BYTE_COUNT * 4])
+    hex::encode([0u8; LOWER_TICK_HEX_BYTES])
   }
 
   pub fn max_hex() -> String {
-    hex::encode([0xffu8; TICK_BYTE_COUNT * 4])
+    hex::encode([0xffu8; LOWER_TICK_HEX_BYTES])
   }
 }
 
@@ -178,13 +197,86 @@ pub fn deserialize_script_tick_key(
   let tick_hex = parts[1];
   let lower_tick = hex::decode(tick_hex).ok()?;
 
-  if lower_tick.len() != TICK_BYTE_COUNT * 4 {
+  if lower_tick.len() != LOWER_TICK_HEX_BYTES {
     return None;
   }
 
-  let tick_bytes = &lower_tick[..TICK_BYTE_COUNT];
-  let tick = Tick(tick_bytes.try_into().ok()?);
+  let len = lower_tick[LOWER_TICK_HEX_BYTES - 1] as usize;
+  if !(MIN_TICK_BYTE_COUNT..LOWER_TICK_HEX_BYTES).contains(&len) {
+    return None;
+  }
+
+  let tick_str = std::str::from_utf8(&lower_tick[..len]).ok()?;
+  let tick = Tick::from_str(tick_str).ok()?;
 
   // Return the deserialized `(ScriptKey, Tick)` tuple
   Some((script.unwrap(), tick))
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn accepts_1_to_6_utf8_byte_tickers() {
+    for valid in ["x", "do", "dog", "dogi", "dogey", "dogeco", "🐸", "ééé", " ab "] {
+      let parsed = Tick::from_str(valid).unwrap();
+      assert_eq!(parsed.as_str(), valid);
+    }
+  }
+
+  #[test]
+  fn rejects_empty_overlong_and_pipe_tickers() {
+    for invalid in ["", "toolong", "éééé", "|", "a|bc", "dog|i"] {
+      assert!(Tick::from_str(invalid).is_err(), "expected {invalid:?} to fail");
+    }
+  }
+
+  #[test]
+  fn lower_tick_hex_folds_unicode_case_and_separates_nul_suffixes() {
+    assert_eq!(
+      Tick::from_str("φOG").unwrap().to_lowercase().hex(),
+      Tick::from_str("ΦOG").unwrap().to_lowercase().hex()
+    );
+    assert_eq!(
+      Tick::from_str("DOGEY").unwrap().to_lowercase().hex(),
+      Tick::from_str("dogey").unwrap().to_lowercase().hex()
+    );
+    // 6-byte uppercase Unicode that expands when lowercased fits in LOWER_TICK_HEX_BYTES.
+    let expanded = Tick::from_str("İİİ").unwrap().to_lowercase().hex();
+    assert!(expanded > LowerTick::min_hex());
+    assert!(expanded < LowerTick::max_hex());
+    // Trailing NUL bytes do not collide with shorter tickers.
+    assert_ne!(
+      Tick::from_str("a").unwrap().to_lowercase().hex(),
+      Tick::from_str("a\0").unwrap().to_lowercase().hex()
+    );
+  }
+
+  #[test]
+  fn mainnet_height_gate_activates_extended_tickers_at_6_495_900() {
+    let before = DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT - 1;
+    let at = DRC20_EXTENDED_TICK_ACTIVATION_HEIGHT;
+
+    for legacy in ["dogi", "DOGI", "🐸"] {
+      assert!(Tick::parse_at_height(legacy, Network::Bitcoin, before).is_ok());
+      assert!(Tick::parse_at_height(legacy, Network::Bitcoin, at).is_ok());
+    }
+
+    for extended in ["x", "do", "dog", "dogey", "dogeco", "ééé"] {
+      assert!(
+        Tick::parse_at_height(extended, Network::Bitcoin, before).is_err(),
+        "expected {extended:?} to be rejected before activation height {at}"
+      );
+      assert!(
+        Tick::parse_at_height(extended, Network::Bitcoin, at).is_ok(),
+        "expected {extended:?} to be accepted at activation height {at}"
+      );
+      assert!(Tick::parse_at_height(extended, Network::Regtest, 1).is_ok());
+    }
+
+    for invalid in ["", "toolong", "a|bc"] {
+      assert!(Tick::parse_at_height(invalid, Network::Bitcoin, at).is_err());
+    }
+  }
 }
