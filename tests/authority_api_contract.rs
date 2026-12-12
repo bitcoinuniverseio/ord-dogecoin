@@ -418,7 +418,7 @@ fn serializes_drc20_operation_decisions_with_checkpoint_and_coverage() {
     amount: Some(u128::MAX.to_string()),
     verdict: "accepted",
     reason: None,
-    ruleset: "drc20-v1",
+    ruleset: "drc20-v2",
     checkpoint: Some(Drc20DecisionCheckpoint {
       height: 5_000_000,
       block_hash: "ab".repeat(32),
@@ -438,7 +438,7 @@ fn serializes_drc20_operation_decisions_with_checkpoint_and_coverage() {
   assert_eq!(encoded["amount"], json!(u128::MAX.to_string()));
   assert_eq!(encoded["verdict"], json!("accepted"));
   assert_eq!(encoded["reason"], Value::Null);
-  assert_eq!(encoded["ruleset"], json!("drc20-v1"));
+  assert_eq!(encoded["ruleset"], json!("drc20-v2"));
   assert_eq!(encoded["checkpoint"]["height"], json!(5_000_000));
   assert_eq!(encoded["checkpoint"]["blockHash"], json!("ab".repeat(32)));
   assert_eq!(encoded["reorgEpoch"], json!(3));

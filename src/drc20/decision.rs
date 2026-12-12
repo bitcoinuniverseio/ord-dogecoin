@@ -8,7 +8,7 @@ use {
 /// Rule set the decisions were produced under. Bump when the ledger rules in
 /// `drc20_updater.rs` change semantics, so a consumer can refuse evidence
 /// produced by rules it does not understand.
-pub const DRC20_RULESET: &str = "drc20-v1";
+pub const DRC20_RULESET: &str = "drc20-v2";
 
 /// Serialized record layout. Stored as the first field so an older binary
 /// reading a newer record fails on the version rather than misreading fields.

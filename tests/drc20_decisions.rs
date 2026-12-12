@@ -230,7 +230,7 @@ fn assert_record_shape(record: &Value) {
       "verdict",
     ]
   );
-  assert_eq!(record["ruleset"], "drc20-v1");
+  assert_eq!(record["ruleset"], "drc20-v2");
 }
 
 #[test]
@@ -1013,5 +1013,87 @@ fn transferables_page_newest_first_and_stay_whole_without_a_limit() {
   let (status, _) = server.json("/api/v1/drc20/transferables?limit=0");
   assert_eq!(status, 400);
   let (status, _) = server.json("/api/v1/drc20/transferables?limit=1001");
+  assert_eq!(status, 400);
+}
+
+#[test]
+fn variable_length_1_to_6_byte_tickers_are_indexed_and_invalid_ones_ignored() {
+  let chain = Chain::new();
+  let rpc = &chain.rpc;
+  rpc.mine_blocks(10);
+
+  // Deploy 1-, 3-, 5- (with ignored self_mint field), and 6-byte tickers.
+  let deploy_1 = inscribe(
+    rpc,
+    (1, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"x","max":"100","lim":"10","dec":"0"}"#,
+  );
+  let deploy_3 = inscribe(
+    rpc,
+    (2, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"dog","max":"100","lim":"10","dec":"0"}"#,
+  );
+  let deploy_5 = inscribe(
+    rpc,
+    (3, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"dogey","max":"100","lim":"10","dec":"0","self_mint":"true"}"#,
+  );
+  let deploy_6 = inscribe(
+    rpc,
+    (4, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"dogeco","max":"100","lim":"10","dec":"0"}"#,
+  );
+  // Invalid: 7 bytes and pipe character must be ignored by the parser.
+  let invalid_7 = inscribe(
+    rpc,
+    (5, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"toolong","max":"100","lim":"10","dec":"0"}"#,
+  );
+  let invalid_pipe = inscribe(
+    rpc,
+    (6, 0, 0),
+    r#"{"p":"drc-20","op":"deploy","tick":"a|bc","max":"100","lim":"10","dec":"0"}"#,
+  );
+  rpc.mine_blocks(1);
+
+  // Public mint on the 5-byte ticker succeeds (self_mint is ignored in DRC-20).
+  let mint_5 = inscribe(
+    rpc,
+    (7, 0, 0),
+    r#"{"p":"drc-20","op":"mint","tick":"DOGEY","amt":"10","note":"public-mint"}"#,
+  );
+  rpc.mine_blocks(1);
+
+  let server = chain.serve();
+  server.wait_for_block_count(12);
+
+  for (txid, expected_tick) in [
+    (deploy_1, "x"),
+    (deploy_3, "dog"),
+    (deploy_5, "dogey"),
+    (deploy_6, "dogeco"),
+  ] {
+    let (status, body) = server.json(&format!("/api/v1/drc20/operations/{txid}i0"));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["verdict"], "accepted", "{body}");
+    assert_eq!(body["tick"], expected_tick, "{body}");
+    assert_eq!(body["ruleset"], "drc20-v2", "{body}");
+  }
+
+  let (status, body) = server.json(&format!("/api/v1/drc20/operations/{mint_5}i0"));
+  assert_eq!(status, 200, "{body}");
+  assert_eq!(body["verdict"], "accepted", "{body}");
+  assert_eq!(body["amount"], "10", "{body}");
+
+  for ignored_tx in [invalid_7, invalid_pipe] {
+    let (status, body) = server.json(&format!("/api/v1/drc20/operations/{ignored_tx}i0"));
+    assert_eq!(status, 404, "{body}");
+  }
+
+  let (status, token_5) = server.json("/api/v1/drc20/tokens/dogey");
+  assert_eq!(status, 200, "{token_5}");
+  assert_eq!(token_5["token"]["minted_atomic"], "10", "{token_5}");
+
+  let (status, _) = server.json("/api/v1/drc20/tokens/toolong");
   assert_eq!(status, 400);
 }
