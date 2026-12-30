@@ -13,7 +13,7 @@ TAP_URL=${TAP_URL:-https://127.0.0.1:3013}
 TAP_BEARER_TOKEN=${TAP_API_TOKEN:-${TOKEN_EXPLORER_BEARER_TOKEN:-}}
 ORD_DB=${ORD_DB:-/data/indexers-b/ord-dogecoin/doginals.redb}
 FULL_ORD_URL=${FULL_ORD_URL:-http://127.0.0.1:8391}
-# Doginals authority (ord-accel-v9 on universe-indexers-2, reached over the
+# Doginals authority (ord-accel-v9 on indexers-2, reached over the
 # loopback forwarder universe-ord-dogecoin-remote.socket).
 DOGINALS_URL=${DOGINALS_URL:-http://127.0.0.1:8390}
 MAX_DOGINALS_LAG_BLOCKS=${MAX_DOGINALS_LAG_BLOCKS:-30}

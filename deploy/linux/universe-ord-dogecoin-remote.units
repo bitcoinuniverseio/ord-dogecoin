@@ -1,5 +1,5 @@
 [Unit]
-Description=Universe Ord Dogecoin (doginals authority on universe-indexers-2) remote endpoint socket
+Description=Universe Ord Dogecoin (doginals authority on indexers-2) remote endpoint socket
 After=network-online.target
 Wants=network-online.target
 
@@ -11,7 +11,7 @@ NoDelay=true
 WantedBy=sockets.target
 
 [Unit]
-Description=Universe Ord Dogecoin (doginals authority) forwarder to universe-indexers-2
+Description=Universe Ord Dogecoin (doginals authority) forwarder to indexers-2
 Requires=universe-ord-dogecoin-remote.socket
 After=network-online.target
 Wants=network-online.target

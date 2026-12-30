@@ -1,5 +1,5 @@
 [Unit]
-Description=Private loopback tunnel from indexers-2 to the shared Universe Dogecoin Core RPC on universe-indexers-1 (ord-dogecoin authority)
+Description=Private loopback tunnel from indexers-2 to the shared Universe Dogecoin Core RPC on indexers-1 (ord-dogecoin authority)
 Documentation=https://github.com/bitcoinuniverseio/ord-dogecoin
 After=network-online.target
 Wants=network-online.target
