@@ -51,7 +51,7 @@ WantedBy=multi-user.target
 
 # --- universe-dogecoin-rpc-tunnel.service ---
 [Unit]
-Description=Private loopback tunnel to the shared Universe Dogecoin Core RPC on universe-indexers-1 (ord-dogecoin full index build)
+Description=Private loopback tunnel to the shared Universe Dogecoin Core RPC on indexers-1 (ord-dogecoin full index build)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
