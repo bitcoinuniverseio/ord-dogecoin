@@ -10,7 +10,7 @@ It does not establish a completed deployment or current readiness.
 One shared Dogecoin Core, two ord indexes, three hosts. No third-party data.
 
 ```
-                     universe-indexers-1 (159.195.109.76)
+                     indexers-1 (159.195.109.76)
                      +--------------------------------------------+
                      | Dogecoin Core 1.14.9 txindex  127.0.0.1:22566 |
                      |   gap shim 22567, blockbook 19138            |
@@ -20,7 +20,7 @@ One shared Dogecoin Core, two ord indexes, three hosts. No third-party data.
                      +----------^----------------------^-----------+     |
               ssh -L 22566      |                      | ssh -L 22566    |
    +----------------------------+--+     +-------------+-----------------+--+
-   | universe-indexers-2 (152.53.92.251) |     | universe-indexers-1-new (OVH 51.222.43.129) |
+   | indexers-2 (152.53.92.251) |     | universe-indexers-1-new (OVH 51.222.43.129) |
    | ord-accel-v9 doginals.redb 2.26 TB  |     | ord 4584da8 index-all.redb (BUILD)          |
    |   127.0.0.1:8390 (doginals authority)|     |   drc20 + dunes + transactions, :8391       |
    |   socat peer 152.53.92.251:8390 ----+---->|   /data/indexers/data/indexers-c/...        |
