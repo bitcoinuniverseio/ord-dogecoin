@@ -1,6 +1,6 @@
 #!/bin/bash
 # Relocate the Dogecoin full ord index build (drc20/dunes/transactions) from
-# universe-indexers-1 to universe-indexers-1-new (OVH). Gated on the destination
+# indexers-1 to universe-indexers-1-new (OVH). Gated on the destination
 # SMART long tests, then: hot rsync, brief stop of the source service, delta
 # rsync, restart source (keeps serving 8391), start destination builder.
 set -euo pipefail

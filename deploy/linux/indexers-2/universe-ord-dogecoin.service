@@ -24,7 +24,7 @@ WantedBy=multi-user.target
 
 # --- drop-in 10-shared-rpc.conf ---
 # 2026-09-16: the Dogecoin RPC used by this authority is the shared Universe
-# Dogecoin Core on universe-indexers-1, reached via universe-dogecoin-rpc-tunnel.
+# Dogecoin Core on indexers-1, reached via universe-dogecoin-rpc-tunnel.
 [Unit]
 Wants=universe-dogecoin-rpc-tunnel.service
 After=universe-dogecoin-rpc-tunnel.service

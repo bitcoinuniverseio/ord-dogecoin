@@ -1,6 +1,6 @@
 #!/bin/bash
 # Doginals authority (ord-accel-v9). Since 2026-09-16 the Dogecoin RPC is the
-# shared Universe Dogecoin Core on universe-indexers-1, reached through the
+# shared Universe Dogecoin Core on indexers-1, reached through the
 # loopback tunnel universe-dogecoin-rpc-tunnel.service (127.0.0.1:22566).
 # No local Dogecoin Core runs on this host any more (its chain data was lost
 # to disk exhaustion on 2026-09-15); do not re-enable universe-dogecoin.service.
